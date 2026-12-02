@@ -1,0 +1,57 @@
+import { esErrorApi } from './cliente';
+import { apiConSesion } from './sesion';
+
+export type NivelAlerta = 'NORMAL' | 'PRECAUCION' | 'CRITICO';
+
+export type Evento = {
+  id: string;
+  tipoEvento: 'MICROSUENO' | 'ROSTRO_NO_VISIBLE';
+  fechaHora: string;
+  duracionSegundos: number;
+  respuesta?: { tipo: 'RESPONDIO' | 'NO_RESPONDIO' | 'VOLVIO_A_CAMARA'; segundos: number | null };
+  confirmado: boolean;
+};
+
+export type Viaje = {
+  id: string;
+  estado: 'EN_CURSO' | 'FINALIZADO';
+  nivelAlerta: NivelAlerta;
+  fechaInicio: string;
+  fechaFin: string | null;
+  ultimaSenalEn: string | null;
+  ultimoClima: { temperaturaCelsius: number; descripcion: string } | null;
+  resumen: {
+    duracionMinutos: number;
+    microsuenos: number;
+    rostroNoVisible: number;
+    alertasCriticas: number;
+  };
+  eventos?: Evento[];
+};
+
+// Viaje en curso del conductor, o null si no tiene (el backend responde 404)
+export async function obtenerViajeActivo(): Promise<Viaje | null> {
+  try {
+    return await apiConSesion<Viaje>('/viajes/activo');
+  } catch (e) {
+    if (esErrorApi(e) && e.estado === 404) return null;
+    throw e;
+  }
+}
+
+export function obtenerViaje(id: string) {
+  return apiConSesion<Viaje>('/viajes/' + id);
+}
+
+// HU-09. Si ya hay un viaje en curso, el backend responde 409 con el viajeId.
+export function iniciarViaje(latitud: number | null, longitud: number | null) {
+  return apiConSesion<Viaje>('/viajes', {
+    metodo: 'POST',
+    cuerpo: { latitudInicial: latitud, longitudInicial: longitud },
+  });
+}
+
+// HU-10
+export function finalizarViaje(id: string) {
+  return apiConSesion<Viaje>('/viajes/' + id + '/finalizar', { metodo: 'PATCH' });
+}
