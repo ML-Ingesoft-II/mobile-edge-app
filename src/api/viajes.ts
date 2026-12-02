@@ -55,3 +55,26 @@ export function iniciarViaje(latitud: number | null, longitud: number | null) {
 export function finalizarViaje(id: string) {
   return apiConSesion<Viaje>('/viajes/' + id + '/finalizar', { metodo: 'PATCH' });
 }
+
+export type DatosEvento = {
+  tipoEvento: 'MICROSUENO' | 'ROSTRO_NO_VISIBLE';
+  fechaHoraDeteccion: string;
+  duracionSegundos: number;
+  respondio?: boolean;
+  tiempoRespuestaSegundos?: number;
+  latitud?: number;
+  longitud?: number;
+};
+
+// HU-16. Con respondio=false el backend pasa el viaje a CRITICO.
+export function registrarEvento(id: string, datos: DatosEvento) {
+  return apiConSesion<Viaje>('/viajes/' + id + '/eventos', { metodo: 'POST', cuerpo: datos });
+}
+
+// "Estoy bien" después de que ya se escaló (CRITICO → PRECAUCION)
+export function confirmarAlerta(id: string, tiempoRespuestaSegundos: number) {
+  return apiConSesion<Viaje>('/viajes/' + id + '/confirmar-alerta', {
+    metodo: 'PATCH',
+    cuerpo: { tiempoRespuestaSegundos },
+  });
+}

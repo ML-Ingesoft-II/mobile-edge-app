@@ -20,6 +20,16 @@ export async function pedirUbicacion() {
   return { concedido: r.granted, puedePreguntar: r.canAskAgain };
 }
 
+// Última ubicación conocida, sin esperar al GPS (para los eventos de la alarma)
+export async function ubicacionRapida() {
+  try {
+    const p = await Location.getLastKnownPositionAsync();
+    return p ? { latitud: p.coords.latitude, longitud: p.coords.longitude } : null;
+  } catch {
+    return null;
+  }
+}
+
 // Ubicación actual. Si tarda o falla se usa la última conocida; si no hay, null.
 export async function ubicacionActual(): Promise<{ latitud: number; longitud: number } | null> {
   try {
