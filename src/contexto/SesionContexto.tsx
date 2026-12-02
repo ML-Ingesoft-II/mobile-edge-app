@@ -5,6 +5,7 @@ import {
   guardarSesion,
   borrarSesion,
   cuandoSePierdaLaSesion,
+  renovarSesion,
 } from '../api/sesion';
 
 type ValorSesion = {
@@ -51,12 +52,12 @@ export function ProveedorSesion({ children }: { children: ReactNode }) {
     setUsuario(null);
   }
 
+  // después del cambio se pide un token nuevo, porque el anterior sigue bloqueado
   async function passwordCambiada() {
-    if (!usuario) return;
-    const actualizada = { ...usuario, debeCambiarPassword: false };
-    await guardarSesion(actualizada);
+    const renovo = await renovarSesion();
     setPasswordInicial(null);
-    setUsuario(actualizada);
+    if (renovo) setUsuario(await cargarSesion());
+    else await salir();
   }
 
   return (

@@ -44,7 +44,8 @@ export async function borrarSesion() {
 // Si varias peticiones reciben 401 a la vez, se renueva una sola vez
 let renovando: Promise<boolean> | null = null;
 
-async function renovarSesion(): Promise<boolean> {
+// También se usa después de cambiar la contraseña: el token viejo aún dice debeCambiarPassword
+export async function renovarSesion(): Promise<boolean> {
   if (!sesionActual) return false;
   try {
     const nueva = await api<Sesion>('/auth/renovar', {
