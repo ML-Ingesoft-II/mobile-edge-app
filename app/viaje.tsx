@@ -1,0 +1,158 @@
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Button, Dialog, HelperText, Portal, Snackbar, Text } from 'react-native-paper';
+import { router, useLocalSearchParams } from 'expo-router';
+import BotonGrande from '../src/componentes/BotonGrande';
+import VistaCamara from '../src/componentes/VistaCamara';
+import TarjetaEstado from '../src/componentes/TarjetaEstado';
+import Alarma from '../src/componentes/Alarma';
+import AvisoRostro from '../src/componentes/AvisoRostro';
+import { Viaje, finalizarViaje, obtenerViaje, registrarEvento } from '../src/api/viajes';
+import { Deteccion, dispararAlarma, escucharDetecciones } from '../src/alarma/deteccion';
+import { useSesion } from '../src/contexto/SesionContexto';
+import { fechaParaBackend } from '../src/fechas';
+import { colores } from '../src/tema';
+
+// Pantalla 9: monitoreo activo
+export default function PantallaViaje() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { usuario } = useSesion();
+  const [viaje, setViaje] = useState<Viaje | null>(null);
+  const [confirmando, setConfirmando] = useState(false);
+  const [finalizando, setFinalizando] = useState(false);
+  const [error, setError] = useState('');
+  const [aviso, setAviso] = useState('');
+  const [alarma, setAlarma] = useState<Deteccion | null>(null);
+  // momento desde el que no se ve el rostro (null si se ve bien)
+  const [sinRostroDesde, setSinRostroDesde] = useState<Date | null>(null);
+  const sinRostroRef = useRef<Date | null>(null);
+  const alarmaActiva = useRef(false);
+
+  useEffect(() => {
+    obtenerViaje(id).then(setViaje).catch(() => setError('No se pudo cargar el viaje.'));
+  }, [id]);
+
+  // Todas las detecciones (simuladas o del modelo) llegan por aquí
+  useEffect(() => {
+    return escucharDetecciones((d) => {
+      if (d.tipo === 'MICROSUENO' && !alarmaActiva.current) {
+        alarmaActiva.current = true;
+        setAlarma(d);
+      } else if (d.tipo === 'ROSTRO_NO_VISIBLE' && !sinRostroRef.current) {
+        // el detector avisa cuando ya pasaron unos segundos sin rostro
+        const inicio = new Date(d.fecha.getTime() - d.duracionSegundos * 1000);
+        sinRostroRef.current = inicio;
+        setSinRostroDesde(inicio);
+      } else if (d.tipo === 'ROSTRO_VISIBLE' && sinRostroRef.current) {
+        rostroDeVuelta(sinRostroRef.current);
+      }
+    });
+  }, [id]);
+
+  // HU-14: cuando el rostro vuelve se registra el evento con su duración
+  async function rostroDeVuelta(inicio: Date) {
+    sinRostroRef.current = null;
+    setSinRostroDesde(null);
+    const segundos = Math.round((Date.now() - inicio.getTime()) / 100) / 10;
+    try {
+      const v = await registrarEvento(id, {
+        tipoEvento: 'ROSTRO_NO_VISIBLE',
+        fechaHoraDeteccion: fechaParaBackend(inicio),
+        duracionSegundos: Math.max(5, segundos),
+      });
+      setViaje(v);
+    } catch {
+      setAviso('No se pudo registrar el evento en el servidor.');
+    }
+  }
+
+  // HU-10: si el servidor no responde, el viaje sigue activo
+  async function finalizar() {
+    setConfirmando(false);
+    setFinalizando(true);
+    setError('');
+    try {
+      await finalizarViaje(id);
+      router.replace({ pathname: '/resumen', params: { id } });
+    } catch {
+      setError('No se pudo finalizar el viaje. Intenta de nuevo');
+    } finally {
+      setFinalizando(false);
+    }
+  }
+
+  if (!viaje && !error) {
+    return (
+      <View style={[estilos.fondo, { justifyContent: 'center' }]}>
+        <ActivityIndicator color={colores.primarioTexto} size="large" />
+      </View>
+    );
+  }
+
+  return (
+    <SafeAreaView style={estilos.fondo}>
+      <Text style={estilos.titulo}>Viaje en curso</Text>
+      <VistaCamara alto={220} />
+      {sinRostroDesde ? <AvisoRostro /> : viaje && <TarjetaEstado nivel={viaje.nivelAlerta} />}
+      {/* M4 (telemetría): aquí van "Ubicación enviada hace X s" y el clima */}
+
+      {/* Simulación mientras llega el modelo de visión (M7) */}
+      <View style={estilos.simulacion}>
+        <Button compact mode="text" onPress={() => dispararAlarma('MICROSUENO', 1.8)}>
+          Simular microsueño
+        </Button>
+        <Button compact mode="text" onPress={() => dispararAlarma('ROSTRO_NO_VISIBLE', 5)}>
+          Simular rostro no visible
+        </Button>
+      </View>
+
+      <View style={{ flex: 1 }} />
+      <HelperText type="error" visible={!!error}>
+        {error}
+      </HelperText>
+      <BotonGrande
+        texto="Finalizar viaje"
+        secundario
+        cargando={finalizando}
+        onPress={() => setConfirmando(true)}
+      />
+
+      {alarma && (
+        <Alarma
+          viajeId={id}
+          esFlota={!!usuario?.flotaId}
+          deteccion={alarma}
+          onViajeActualizado={setViaje}
+          onError={setAviso}
+          onCerrar={() => {
+            alarmaActiva.current = false;
+            setAlarma(null);
+          }}
+        />
+      )}
+
+      <Portal>
+        <Dialog visible={confirmando} onDismiss={() => setConfirmando(false)}>
+          <Dialog.Title>¿Finalizar el viaje?</Dialog.Title>
+          <Dialog.Content>
+            <Text>El monitoreo se detendrá y verás el resumen del viaje.</Text>
+          </Dialog.Content>
+          <Dialog.Actions>
+            <Button onPress={() => setConfirmando(false)}>Seguir manejando</Button>
+            <Button onPress={finalizar}>Finalizar viaje</Button>
+          </Dialog.Actions>
+        </Dialog>
+      </Portal>
+      <Snackbar visible={!!aviso} onDismiss={() => setAviso('')} duration={4000}>
+        {aviso}
+      </Snackbar>
+    </SafeAreaView>
+  );
+}
+
+const estilos = StyleSheet.create({
+  fondo: { flex: 1, backgroundColor: colores.fondo, padding: 24, gap: 12 },
+  titulo: { color: colores.texto, fontSize: 24, lineHeight: 32, fontWeight: '700' },
+  simulacion: { flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap' },
+});
