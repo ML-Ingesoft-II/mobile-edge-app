@@ -3,14 +3,18 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, Dialog, HelperText, Portal, Snackbar, Text } from 'react-native-paper';
 import { router, useLocalSearchParams } from 'expo-router';
+import { useKeepAwake } from 'expo-keep-awake';
 import BotonGrande from '../src/componentes/BotonGrande';
 import VistaCamara from '../src/componentes/VistaCamara';
 import TarjetaEstado from '../src/componentes/TarjetaEstado';
 import Alarma from '../src/componentes/Alarma';
 import AvisoRostro from '../src/componentes/AvisoRostro';
+import EstadoTelemetria from '../src/componentes/EstadoTelemetria';
+import Clima from '../src/componentes/Clima';
 import { Viaje, finalizarViaje, obtenerViaje, registrarEvento } from '../src/api/viajes';
 import { Deteccion, dispararAlarma, escucharDetecciones } from '../src/alarma/deteccion';
 import { useSesion } from '../src/contexto/SesionContexto';
+import { useTelemetria } from '../src/telemetria/useTelemetria';
 import { fechaParaBackend } from '../src/fechas';
 import { colores } from '../src/tema';
 
@@ -32,6 +36,16 @@ export default function PantallaViaje() {
   useEffect(() => {
     obtenerViaje(id).then(setViaje).catch(() => setError('No se pudo cargar el viaje.'));
   }, [id]);
+
+  // M4: la pantalla no se apaga y se envía la ubicación cada 10 s mientras el viaje
+  // esté en curso. Van antes del return temprano de abajo (regla de los hooks).
+  useKeepAwake();
+  const telemetria = useTelemetria(id, viaje?.estado === 'EN_CURSO' && !finalizando);
+
+  // la respuesta de /telemetria trae el nivel de alerta y el clima al día
+  useEffect(() => {
+    if (telemetria.viaje) setViaje(telemetria.viaje);
+  }, [telemetria.viaje]);
 
   // Todas las detecciones (simuladas o del modelo) llegan por aquí
   useEffect(() => {
@@ -95,7 +109,8 @@ export default function PantallaViaje() {
       <Text style={estilos.titulo}>Viaje en curso</Text>
       <VistaCamara alto={220} />
       {sinRostroDesde ? <AvisoRostro /> : viaje && <TarjetaEstado nivel={viaje.nivelAlerta} />}
-      {/* M4 (telemetría): aquí van "Ubicación enviada hace X s" y el clima */}
+      <EstadoTelemetria ultimoEnvio={telemetria.ultimoEnvio} error={telemetria.error} />
+      <Clima viaje={viaje} />
 
       {/* Simulación mientras llega el modelo de visión (M7) */}
       <View style={estilos.simulacion}>

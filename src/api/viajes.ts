@@ -12,6 +12,20 @@ export type Evento = {
   confirmado: boolean;
 };
 
+// Lo que devuelve Open-Meteo traducido por el backend (CondicionClimatica en openapi.yaml)
+export type DescripcionClima =
+  | 'DESPEJADO'
+  | 'PARCIALMENTE_NUBLADO'
+  | 'NIEBLA'
+  | 'LLOVIZNA'
+  | 'LLUVIA'
+  | 'NIEVE'
+  | 'CHUBASCOS'
+  | 'TORMENTA'
+  | 'DESCONOCIDO';
+
+export type CondicionClimatica = { temperaturaCelsius: number; descripcion: DescripcionClima };
+
 export type Viaje = {
   id: string;
   estado: 'EN_CURSO' | 'FINALIZADO';
@@ -19,7 +33,7 @@ export type Viaje = {
   fechaInicio: string;
   fechaFin: string | null;
   ultimaSenalEn: string | null;
-  ultimoClima: { temperaturaCelsius: number; descripcion: string } | null;
+  ultimoClima: CondicionClimatica | null;
   resumen: {
     duracionMinutos: number;
     microsuenos: number;
@@ -54,6 +68,18 @@ export function iniciarViaje(latitud: number | null, longitud: number | null) {
 // HU-10
 export function finalizarViaje(id: string) {
   return apiConSesion<Viaje>('/viajes/' + id + '/finalizar', { metodo: 'PATCH' });
+}
+
+export type DatosTelemetria = {
+  latitud: number;
+  longitud: number;
+  velocidadKmh: number | null; // null si el GPS no sabe la velocidad
+};
+
+// HU-18. La app la envía cada 10 s con el viaje abierto. El backend responde el viaje
+// con nivelAlerta y ultimoClima al día. Si el viaje ya terminó responde 409.
+export function enviarTelemetria(id: string, datos: DatosTelemetria) {
+  return apiConSesion<Viaje>('/viajes/' + id + '/telemetria', { metodo: 'POST', cuerpo: datos });
 }
 
 export type DatosEvento = {
