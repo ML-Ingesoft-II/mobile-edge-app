@@ -1,16 +1,16 @@
 import { TIEMPO_LIMITE_MS, api } from '../cliente';
 
-const fetchOriginal = global.fetch;
+const fetchOriginal = globalThis.fetch;
 
 afterEach(() => {
-  global.fetch = fetchOriginal;
+  globalThis.fetch = fetchOriginal;
   jest.useRealTimers();
 });
 
 test('si el servidor no contesta a tiempo se cancela y cuenta como sin conexión', async () => {
   jest.useFakeTimers();
   // un servidor que nunca responde: solo termina si se cancela la petición
-  global.fetch = jest.fn(
+  globalThis.fetch = jest.fn(
     (_url: any, opciones: any) =>
       new Promise((_resolver, rechazar) => {
         opciones.signal.addEventListener('abort', () => rechazar(new Error('cancelada')));
