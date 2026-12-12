@@ -60,13 +60,13 @@ describe('textoClima', () => {
   });
 
   test('traduce el código y redondea la temperatura', () => {
-    expect(textoClima({ descripcion: 'LLUVIA', temperaturaCelsius: 18.4 })).toBe('Lluvia · 18 °C');
+    expect(textoClima({ descripcion: 'LLUVIA', temperaturaCelsius: 18.4 })).toBe('Lluvia · 18\u00A0°C');
     expect(textoClima({ descripcion: 'PARCIALMENTE_NUBLADO', temperaturaCelsius: 16.6 })).toBe(
-      'Parcialmente nublado · 17 °C'
+      'Parcialmente nublado · 17\u00A0°C'
     );
   });
 
   test('un código desconocido no rompe la pantalla', () => {
-    expect(textoClima({ descripcion: 'DESCONOCIDO', temperaturaCelsius: 20 })).toBe('20 °C');
+    expect(textoClima({ descripcion: 'DESCONOCIDO', temperaturaCelsius: 20 })).toBe('20\u00A0°C');
   });
 });

@@ -37,7 +37,8 @@ const NOMBRES_CLIMA: Record<DescripcionClima, string | null> = {
 // HU-26. "Lluvia · 18 °C", o "Clima no disponible" si el backend no lo tiene
 export function textoClima(clima: CondicionClimatica | null): string {
   if (!clima) return 'Clima no disponible';
-  const temperatura = Math.round(clima.temperaturaCelsius) + ' °C';
+  // espacio que no se parte (\u00A0), para que "21 °C" quede en una sola línea
+  const temperatura = Math.round(clima.temperaturaCelsius) + '\u00A0°C';
   const nombre = NOMBRES_CLIMA[clima.descripcion];
   return nombre ? nombre + ' · ' + temperatura : temperatura;
 }
