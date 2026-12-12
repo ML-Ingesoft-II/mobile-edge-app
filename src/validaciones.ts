@@ -12,5 +12,9 @@ export function mensajeDeError(e: unknown, porDefecto = 'Ocurrió un error. Inte
   if (e.estado === 400 && Array.isArray(campos) && campos.length > 0) {
     return campos.map((c: { field: string; message: string }) => c.message).join('. ');
   }
+  // el 403 de contraseña inicial no llega aquí como aviso: la app va a la pantalla 5
+  if (e.estado === 403 && !String(e.datos?.type).endsWith('password-change-required')) {
+    return 'No tienes permiso para esto';
+  }
   return e.mensaje || porDefecto;
 }

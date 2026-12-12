@@ -4,6 +4,7 @@ import { Stack, router, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { PaperProvider } from 'react-native-paper';
 import { tema, colores } from '../src/tema';
+import SinConexion from '../src/componentes/SinConexion';
 import { ProveedorSesion, useSesion } from '../src/contexto/SesionContexto';
 
 // Pantallas que se pueden ver sin sesión
@@ -14,7 +15,10 @@ export default function Layout() {
     <PaperProvider theme={tema}>
       <ProveedorSesion>
         <StatusBar style="light" />
-        <Navegacion />
+        <View style={{ flex: 1, backgroundColor: colores.fondo }}>
+          <SinConexion />
+          <Navegacion />
+        </View>
       </ProveedorSesion>
     </PaperProvider>
   );

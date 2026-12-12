@@ -13,6 +13,9 @@ type Opciones = {
   token?: string | null;
 };
 
+// Si el servidor no contesta en este tiempo, cuenta como falta de conexión
+export const TIEMPO_LIMITE_MS = 15_000;
+
 // Llama al backend y devuelve el JSON de la respuesta.
 // Si algo falla lanza un ErrorApi.
 export async function api<T = any>(ruta: string, opciones: Opciones = {}): Promise<T> {
@@ -20,19 +23,26 @@ export async function api<T = any>(ruta: string, opciones: Opciones = {}): Promi
   if (opciones.cuerpo !== undefined) encabezados['Content-Type'] = 'application/json';
   if (opciones.token) encabezados['Authorization'] = 'Bearer ' + opciones.token;
 
+  const control = new AbortController();
+  const limite = setTimeout(() => control.abort(), TIEMPO_LIMITE_MS);
+
   let respuesta: Response;
+  let datos: any;
   try {
     respuesta = await fetch(API_URL + ruta, {
       method: opciones.metodo ?? 'GET',
       headers: encabezados,
       body: opciones.cuerpo !== undefined ? JSON.stringify(opciones.cuerpo) : undefined,
+      signal: control.signal,
     });
+    datos = await leerJson(respuesta);
   } catch {
     const error: ErrorApi = { estado: 0, mensaje: 'No hay conexión con el servidor' };
     throw error;
+  } finally {
+    clearTimeout(limite);
   }
 
-  const datos = await leerJson(respuesta);
   if (!respuesta.ok) {
     const error: ErrorApi = {
       estado: respuesta.status,

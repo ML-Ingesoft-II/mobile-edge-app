@@ -1,5 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 import { Button, Text } from 'react-native-paper';
+import { router } from 'expo-router';
 import PantallaFormulario from '../src/componentes/PantallaFormulario';
 import { useSesion } from '../src/contexto/SesionContexto';
 import { colores } from '../src/tema';
@@ -14,7 +15,15 @@ export default function Menu() {
         <Text style={estilos.nombre}>{usuario?.nombre}</Text>
         <Text style={estilos.flota}>{usuario?.nombreFlota ?? 'Conductor particular'}</Text>
       </View>
-      <Button mode="outlined" icon="logout" onPress={salir} style={{ marginTop: 8 }}>
+      <Button
+        mode="contained-tonal"
+        icon="history"
+        onPress={() => router.push('/mis-viajes')}
+        style={{ marginTop: 8 }}
+      >
+        Mis viajes
+      </Button>
+      <Button mode="outlined" icon="logout" onPress={salir}>
         Cerrar sesión
       </Button>
     </PantallaFormulario>

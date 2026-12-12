@@ -1,9 +1,10 @@
 import { useCallback, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, Dialog, HelperText, IconButton, Portal, Text } from 'react-native-paper';
 import { router, useFocusEffect } from 'expo-router';
 import BotonGrande from '../src/componentes/BotonGrande';
+import EstadoPantalla from '../src/componentes/EstadoPantalla';
 import VistaCamara from '../src/componentes/VistaCamara';
 import { iniciarViaje, obtenerViajeActivo } from '../src/api/viajes';
 import { esErrorApi } from '../src/api/cliente';
@@ -16,20 +17,29 @@ export default function Inicio() {
   const [permisos, setPermisos] = useState<Permisos | null>(null);
   const [error, setError] = useState('');
   const [cargando, setCargando] = useState(false);
+  const [revisando, setRevisando] = useState(true);
+  const [errorViaje, setErrorViaje] = useState('');
   const [viajeEnCurso, setViajeEnCurso] = useState<string | null>(null);
 
   // cada vez que se vuelve a esta pantalla: permisos y viaje activo
   useFocusEffect(
     useCallback(() => {
       revisarPermisos().then(setPermisos);
-      obtenerViajeActivo()
-        .then((viaje) => {
-          // si la app se cerró en medio de un viaje, se retoma el monitoreo
-          if (viaje) router.replace({ pathname: '/viaje', params: { id: viaje.id } });
-        })
-        .catch(() => {});
+      buscarViajeActivo();
     }, [])
   );
+
+  function buscarViajeActivo() {
+    setRevisando(true);
+    setErrorViaje('');
+    obtenerViajeActivo()
+      .then((viaje) => {
+        // si la app se cerró en medio de un viaje, se retoma el monitoreo
+        if (viaje) router.replace({ pathname: '/viaje', params: { id: viaje.id } });
+      })
+      .catch((e) => setErrorViaje(mensajeDeError(e, 'No se pudo revisar si tienes un viaje en curso.')))
+      .finally(() => setRevisando(false));
+  }
 
   async function iniciar() {
     if (!permisos?.camara) {
@@ -54,32 +64,36 @@ export default function Inicio() {
 
   return (
     <SafeAreaView style={estilos.fondo}>
-      <View style={estilos.encabezado}>
-        <Text style={estilos.titulo}>Iniciar viaje</Text>
-        <IconButton
-          icon="menu"
-          iconColor={colores.texto}
-          onPress={() => router.push('/menu')}
-          accessibilityLabel="Menú"
-        />
-      </View>
-      <Text style={estilos.texto}>Acomoda el teléfono para que tu cara quede dentro del óvalo.</Text>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={estilos.contenido}>
+        <View style={estilos.encabezado}>
+          <Text style={estilos.titulo}>Iniciar viaje</Text>
+          <IconButton
+            icon="menu"
+            iconColor={colores.texto}
+            onPress={() => router.push('/menu')}
+            accessibilityLabel="Menú"
+          />
+        </View>
+        <Text style={estilos.texto}>Acomoda el teléfono para que tu cara quede dentro del óvalo.</Text>
 
-      <VistaCamara alto={340} activa={listo} />
+        <VistaCamara alto={340} activa={listo} />
 
-      <View style={estilos.chips}>
-        <Chip texto="Cámara" ok={!!permisos?.camara} />
-        <Chip texto="Ubicación" ok={!!permisos?.ubicacion} />
-      </View>
-      {permisos && (!permisos.camara || !permisos.ubicacion) && (
-        <Button onPress={() => router.push('/permisos')}>Revisar permisos</Button>
-      )}
+        <View style={estilos.chips}>
+          <Chip texto="Cámara" ok={!!permisos?.camara} />
+          <Chip texto="Ubicación" ok={!!permisos?.ubicacion} />
+        </View>
+        {permisos && (!permisos.camara || !permisos.ubicacion) && (
+          <Button onPress={() => router.push('/permisos')}>Revisar permisos</Button>
+        )}
+        {!!errorViaje && (
+          <EstadoPantalla tipo="error" texto={errorViaje} onReintentar={buscarViajeActivo} />
+        )}
+      </ScrollView>
 
-      <View style={{ flex: 1 }} />
       <HelperText type="error" visible={!!error}>
         {error}
       </HelperText>
-      <BotonGrande texto="Iniciar viaje" onPress={iniciar} cargando={cargando} />
+      <BotonGrande texto="Iniciar viaje" onPress={iniciar} cargando={cargando || revisando} />
 
       <Portal>
         <Dialog visible={!!viajeEnCurso} onDismiss={() => setViajeEnCurso(null)}>
@@ -114,6 +128,7 @@ function Chip({ texto, ok }: { texto: string; ok: boolean }) {
 
 const estilos = StyleSheet.create({
   fondo: { flex: 1, backgroundColor: colores.fondo, padding: 24, gap: 12 },
+  contenido: { gap: 12, paddingBottom: 12 },
   encabezado: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   titulo: { color: colores.texto, fontSize: 24, lineHeight: 32, fontWeight: '700' },
   texto: { color: colores.textoSecundario, fontSize: 16, lineHeight: 24 },

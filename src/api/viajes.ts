@@ -57,6 +57,18 @@ export function obtenerViaje(id: string) {
   return apiConSesion<Viaje>('/viajes/' + id);
 }
 
+export type PaginaViajes = {
+  contenido: Viaje[];
+  pagina: number;
+  totalPaginas: number;
+  totalElementos: number;
+};
+
+// HU-25. Viajes terminados del conductor, del más reciente al más antiguo (sin eventos)
+export function listarViajes(pagina: number) {
+  return apiConSesion<PaginaViajes>('/viajes?estado=FINALIZADO&page=' + pagina + '&size=10');
+}
+
 // HU-09. Si ya hay un viaje en curso, el backend responde 409 con el viajeId.
 export function iniciarViaje(latitud: number | null, longitud: number | null) {
   return apiConSesion<Viaje>('/viajes', {

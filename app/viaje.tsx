@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { AppState, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, Dialog, HelperText, Portal, Snackbar, Text } from 'react-native-paper';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useKeepAwake } from 'expo-keep-awake';
 import BotonGrande from '../src/componentes/BotonGrande';
+import Cronometro from '../src/componentes/Cronometro';
+import EstadoPantalla from '../src/componentes/EstadoPantalla';
+import SinCamara from '../src/componentes/SinCamara';
 import VistaCamara from '../src/componentes/VistaCamara';
 import TarjetaEstado from '../src/componentes/TarjetaEstado';
 import Alarma from '../src/componentes/Alarma';
@@ -15,37 +18,92 @@ import { Viaje, finalizarViaje, obtenerViaje, registrarEvento } from '../src/api
 import { Deteccion, dispararAlarma, escucharDetecciones } from '../src/alarma/deteccion';
 import { useSesion } from '../src/contexto/SesionContexto';
 import { useTelemetria } from '../src/telemetria/useTelemetria';
+import { combinarTelemetria } from '../src/telemetria/combinar';
+import { esErrorApi } from '../src/api/cliente';
+import { mensajeDeError } from '../src/validaciones';
+import { revisarPermisos } from '../src/permisos';
 import { fechaParaBackend } from '../src/fechas';
 import { colores } from '../src/tema';
+
+const REINTENTO_CARGA_MS = 10_000;
 
 // Pantalla 9: monitoreo activo
 export default function PantallaViaje() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { usuario } = useSesion();
+  const esFlota = !!usuario?.flotaId;
   const [viaje, setViaje] = useState<Viaje | null>(null);
   const [confirmando, setConfirmando] = useState(false);
   const [finalizando, setFinalizando] = useState(false);
   const [error, setError] = useState('');
+  const [errorCarga, setErrorCarga] = useState('');
+  const [intento, setIntento] = useState(0);
+  const [hayCamara, setHayCamara] = useState(true);
   const [aviso, setAviso] = useState('');
   const [alarma, setAlarma] = useState<Deteccion | null>(null);
   // momento desde el que no se ve el rostro (null si se ve bien)
   const [sinRostroDesde, setSinRostroDesde] = useState<Date | null>(null);
   const sinRostroRef = useRef<Date | null>(null);
   const alarmaActiva = useRef(false);
+  // hora de la última respuesta de un evento, para reconocer telemetría atrasada
+  const ultimoEvento = useRef(0);
 
+  // Sin el viaje cargado no se envía telemetría. Si falla por la red o el servidor se
+  // reintenta solo, para que el conductor no tenga que tocar el teléfono manejando.
   useEffect(() => {
-    obtenerViaje(id).then(setViaje).catch(() => setError('No se pudo cargar el viaje.'));
-  }, [id]);
+    let cancelado = false;
+    let espera: ReturnType<typeof setTimeout>;
+    obtenerViaje(id)
+      .then((v) => {
+        if (cancelado) return;
+        // si una alarma ya trajo el viaje, esa respuesta es más nueva
+        setViaje((actual) => actual ?? v);
+        setErrorCarga('');
+      })
+      .catch((e) => {
+        if (cancelado) return;
+        setErrorCarga(mensajeDeError(e, 'No se pudo cargar el viaje.'));
+        if (esErrorApi(e) && (e.estado === 0 || e.estado >= 500)) {
+          espera = setTimeout(() => setIntento((n) => n + 1), REINTENTO_CARGA_MS);
+        }
+      });
+    return () => {
+      cancelado = true;
+      clearTimeout(espera);
+    };
+  }, [id, intento]);
+
+  // el permiso se revisa al abrir y al volver a la app (por ejemplo, desde los ajustes)
+  useEffect(() => {
+    const revisar = () => revisarPermisos().then((p) => setHayCamara(p.camara));
+    revisar();
+    const escucha = AppState.addEventListener('change', (estado) => {
+      if (estado === 'active') revisar();
+    });
+    return () => escucha.remove();
+  }, []);
+
+  function reintentarCarga() {
+    setErrorCarga('');
+    setIntento((n) => n + 1);
+  }
 
   // M4: la pantalla no se apaga y se envía la ubicación cada 10 s mientras el viaje
-  // esté en curso. Van antes del return temprano de abajo (regla de los hooks).
+  // esté en curso.
   useKeepAwake();
   const telemetria = useTelemetria(id, viaje?.estado === 'EN_CURSO' && !finalizando);
 
   // la respuesta de /telemetria trae el nivel de alerta y el clima al día
   useEffect(() => {
-    if (telemetria.viaje) setViaje(telemetria.viaje);
+    const nuevo = telemetria.viaje;
+    if (!nuevo) return;
+    setViaje((v) => combinarTelemetria(v, nuevo, telemetria.inicioEnvio, ultimoEvento.current));
   }, [telemetria.viaje]);
+
+  function actualizarPorEvento(v: Viaje) {
+    ultimoEvento.current = Date.now();
+    setViaje(v);
+  }
 
   // Todas las detecciones (simuladas o del modelo) llegan por aquí
   useEffect(() => {
@@ -75,7 +133,7 @@ export default function PantallaViaje() {
         fechaHoraDeteccion: fechaParaBackend(inicio),
         duracionSegundos: Math.max(5, segundos),
       });
-      setViaje(v);
+      actualizarPorEvento(v);
     } catch {
       setAviso('No se pudo registrar el evento en el servidor.');
     }
@@ -89,40 +147,53 @@ export default function PantallaViaje() {
     try {
       await finalizarViaje(id);
       router.replace({ pathname: '/resumen', params: { id } });
-    } catch {
-      setError('No se pudo finalizar el viaje. Intenta de nuevo');
+    } catch (e) {
+      if (esErrorApi(e) && e.estado === 403) setError(mensajeDeError(e));
+      else setError('No se pudo finalizar el viaje. Intenta de nuevo');
     } finally {
       setFinalizando(false);
     }
   }
 
-  if (!viaje && !error) {
-    return (
-      <View style={[estilos.fondo, { justifyContent: 'center' }]}>
-        <ActivityIndicator color={colores.primarioTexto} size="large" />
-      </View>
-    );
-  }
-
   return (
     <SafeAreaView style={estilos.fondo}>
-      <Text style={estilos.titulo}>Viaje en curso</Text>
-      <VistaCamara alto={220} />
-      {sinRostroDesde ? <AvisoRostro /> : viaje && <TarjetaEstado nivel={viaje.nivelAlerta} />}
-      <EstadoTelemetria ultimoEnvio={telemetria.ultimoEnvio} error={telemetria.error} />
-      <Clima viaje={viaje} />
+      {/* lo de arriba se desplaza; "Finalizar viaje" queda fijo abajo */}
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={estilos.contenido}>
+        <View style={estilos.encabezado}>
+          <Text style={estilos.titulo}>Viaje en curso</Text>
+          {viaje && <Cronometro inicio={viaje.fechaInicio} />}
+        </View>
+        {hayCamara ? (
+          <VistaCamara alto={220} />
+        ) : (
+          <SinCamara onPermitida={() => setHayCamara(true)} />
+        )}
+        {hayCamara && sinRostroDesde && <AvisoRostro />}
+        {!viaje && !errorCarga && <EstadoPantalla tipo="cargando" />}
+        {!viaje && !!errorCarga && (
+          <EstadoPantalla tipo="error" texto={errorCarga} onReintentar={reintentarCarga} />
+        )}
+        {viaje && (
+          <>
+            {hayCamara && !sinRostroDesde && <TarjetaEstado nivel={viaje.nivelAlerta} esFlota={esFlota} />}
+            <EstadoTelemetria ultimoEnvio={telemetria.ultimoEnvio} error={telemetria.error} />
+            <Clima viaje={viaje} />
+          </>
+        )}
 
-      {/* Simulación mientras llega el modelo de visión (M7) */}
-      <View style={estilos.simulacion}>
-        <Button compact mode="text" onPress={() => dispararAlarma('MICROSUENO', 1.8)}>
-          Simular microsueño
-        </Button>
-        <Button compact mode="text" onPress={() => dispararAlarma('ROSTRO_NO_VISIBLE', 5)}>
-          Simular rostro no visible
-        </Button>
-      </View>
+        {/* Simulación mientras llega el modelo de visión (M7) */}
+        {hayCamara && (
+          <View style={estilos.simulacion}>
+            <Button compact mode="text" onPress={() => dispararAlarma('MICROSUENO', 1.8)}>
+              Simular microsueño
+            </Button>
+            <Button compact mode="text" onPress={() => dispararAlarma('ROSTRO_NO_VISIBLE', 5)}>
+              Simular rostro no visible
+            </Button>
+          </View>
+        )}
+      </ScrollView>
 
-      <View style={{ flex: 1 }} />
       <HelperText type="error" visible={!!error}>
         {error}
       </HelperText>
@@ -136,9 +207,9 @@ export default function PantallaViaje() {
       {alarma && (
         <Alarma
           viajeId={id}
-          esFlota={!!usuario?.flotaId}
+          esFlota={esFlota}
           deteccion={alarma}
-          onViajeActualizado={setViaje}
+          onViajeActualizado={actualizarPorEvento}
           onError={setAviso}
           onCerrar={() => {
             alarmaActiva.current = false;
@@ -168,6 +239,8 @@ export default function PantallaViaje() {
 
 const estilos = StyleSheet.create({
   fondo: { flex: 1, backgroundColor: colores.fondo, padding: 24, gap: 12 },
+  contenido: { gap: 12, paddingBottom: 12 },
+  encabezado: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   titulo: { color: colores.texto, fontSize: 24, lineHeight: 32, fontWeight: '700' },
   simulacion: { flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap' },
 });
