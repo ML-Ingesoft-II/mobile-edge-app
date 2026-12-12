@@ -6,7 +6,7 @@ on:
   push:
     tags: ['v*']
   pull_request:
-    paths: ['.github/workflows/apk.yml', 'app.json', 'plugins/**']
+    paths: ['.github/workflows/apk.yml', 'app.json', 'plugins/**', 'modules/**']
 
 permissions:
   contents: write    # permiso para crear la release

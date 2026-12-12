@@ -34,9 +34,10 @@ que es el mismo punto por donde entrará el modelo.
 
 ### Sonido de la alarma
 
-La alarma usa el volumen multimedia del teléfono. En el iPhone suena aunque esté en silencio, pero con ese
-volumen en cero solo vibra, así que hay que subirlo antes de iniciar el viaje. La HU-15 pide el canal de
-alarma, como el de un despertador: queda pendiente porque `expo-audio` no permite elegirlo.
+- **APK de Android:** suena por el canal de alarma, como un despertador (`modules/canal-alarma`). Si el
+  volumen de alarma está bajo, lo sube mientras suena y después lo deja como estaba.
+- **iPhone y Expo Go:** usa el volumen multimedia. En el iPhone suena aunque esté en silencio, pero con ese
+  volumen en cero solo vibra, así que hay que subirlo antes de iniciar el viaje.
 
 ## Capturas
 

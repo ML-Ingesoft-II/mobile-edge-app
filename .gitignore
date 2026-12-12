@@ -45,3 +45,6 @@ yarn-error.*
 
 # configuracion local
 .env
+
+# compilacion del modulo nativo
+/modules/*/android/build

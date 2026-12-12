@@ -1,5 +1,6 @@
 import { Vibration } from 'react-native';
 import { AudioPlayer, createAudioPlayer, setAudioModeAsync } from 'expo-audio';
+import { detenerCanal, sonarPorCanal, subirVolumenCanal } from './canal';
 
 const SONIDO = require('../../assets/alarma.wav');
 const ESPERA_CARGA_MS = 3000;
@@ -12,6 +13,8 @@ let usado = false;
 let preparacion: Promise<void> | null = null;
 let volumenActual = 0.8;
 let alarmaActiva = false;
+// true mientras la alarma suena por el canal de alarma de Android
+let porCanal = false;
 // Sube cada vez que algo empieza o se detiene. Si cambia mientras un sonido está
 // cargando, ese sonido ya no debe arrancar.
 let turno = 0;
@@ -92,6 +95,12 @@ export async function sonarAlarma(volumen = 0.8) {
   alarmaActiva = true;
   volumenActual = volumen;
   Vibration.vibrate([0, 600, 400], true);
+  porCanal = sonarPorCanal(SONIDO);
+  if (porCanal) {
+    turno++; // corta un aviso que estuviera sonando: nunca los dos a la vez
+    reproductor?.pause();
+    return;
+  }
   await reproducir(true);
 }
 
@@ -100,6 +109,10 @@ export async function intensificarAlarma() {
   volumenActual = 1;
   Vibration.cancel();
   Vibration.vibrate([0, 800, 200], true);
+  if (porCanal) {
+    subirVolumenCanal(1);
+    return;
+  }
   if (reproductor?.playing) reproductor.volume = 1;
   else await reproducir(true);
 }
@@ -120,6 +133,8 @@ export function detenerSonido() {
   turno++;
   alarmaActiva = false;
   Vibration.cancel();
+  detenerCanal(); // siempre, por si el canal quedó sonando tras un error
+  porCanal = false;
   try {
     reproductor?.pause();
     if (usado) cambiarReproductor(); // queda listo para la próxima alarma

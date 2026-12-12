@@ -9,6 +9,7 @@ import VistaCamara from '../src/componentes/VistaCamara';
 import { iniciarViaje, obtenerViajeActivo } from '../src/api/viajes';
 import { esErrorApi } from '../src/api/cliente';
 import { Permisos, revisarPermisos, ubicacionActual } from '../src/permisos';
+import { hayCanal } from '../src/alarma/canal';
 import { mensajeDeError } from '../src/validaciones';
 import { colores } from '../src/tema';
 
@@ -82,10 +83,12 @@ export default function Inicio() {
           <Chip texto="Cámara" ok={!!permisos?.camara} />
           <Chip texto="Ubicación" ok={!!permisos?.ubicacion} />
         </View>
-        {/* la alarma suena por el canal multimedia: con ese volumen en cero solo vibra */}
-        <Text style={estilos.volumen}>
-          Sube el volumen: la alarma usa el volumen multimedia.
-        </Text>
+        {/* sin el canal de alarma, con el volumen multimedia en cero solo vibra */}
+        {!hayCanal() && (
+          <Text style={estilos.volumen}>
+            Sube el volumen: la alarma usa el volumen multimedia.
+          </Text>
+        )}
         {permisos && (!permisos.camara || !permisos.ubicacion) && (
           <Button onPress={() => router.push('/permisos')}>Revisar permisos</Button>
         )}

@@ -35,6 +35,8 @@ beforeEach(() => {
   jest.isolateModules(() => {
     jest.doMock('expo-audio', () => ({ createAudioPlayer, setAudioModeAsync }));
     jest.doMock('react-native', () => ({ Vibration }));
+    // aquí solo se prueba el sonido normal; el canal de Android está en canal.test.ts
+    jest.doMock('../canal', () => ({ sonarPorCanal: () => false, detenerCanal: () => {} }));
     sonido = require('../sonido');
   });
 });
