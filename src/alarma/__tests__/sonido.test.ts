@@ -120,6 +120,34 @@ test('el aviso suena una vez, y no interrumpe una alarma', async () => {
   expect(reproductor.volume).toBe(0.8);
 });
 
+test('el aviso se detiene solo antes de 1 s', async () => {
+  sonido.sonarAviso();
+  await avanzar(700);
+  expect(creados[0].playing).toBe(true);
+  await avanzar(400);
+  expect(creados[0].playing).toBe(false);
+});
+
+test('el final del aviso no corta una alarma que empezó mientras sonaba', async () => {
+  sonido.sonarAviso();
+  await avanzar(500);
+  sonido.sonarAlarma();
+  await avanzar(5000);
+  expect(reproductor.playing).toBe(true);
+  expect(reproductor.loop).toBe(true);
+});
+
+test('una alarma que empieza mientras el aviso carga tampoco se corta', async () => {
+  alCrear = (r) => (r.isLoaded = false);
+  sonido.sonarAviso();
+  await avanzar(200);
+  sonido.sonarAlarma();
+  creados.forEach((r) => (r.isLoaded = true));
+  await avanzar(5000);
+  expect(reproductor.playing).toBe(true);
+  expect(reproductor.loop).toBe(true);
+});
+
 test('al escalar sube el volumen sin volver a empezar', async () => {
   sonido.sonarAlarma();
   await avanzar(100);

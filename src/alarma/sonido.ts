@@ -4,6 +4,7 @@ import { AudioPlayer, createAudioPlayer, setAudioModeAsync } from 'expo-audio';
 const SONIDO = require('../../assets/alarma.wav');
 const ESPERA_CARGA_MS = 3000;
 const ESPERA_ARRANQUE_MS = 500;
+const DURACION_AVISO_MS = 800; // el archivo dura 30 s; el aviso son solo los tres primeros pitidos
 
 let reproductor: AudioPlayer | null = null;
 // true si ya sonó: cada sonido usa un reproductor nuevo
@@ -109,6 +110,10 @@ export async function sonarAviso() {
   volumenActual = 0.5;
   Vibration.vibrate(400);
   await reproducir(false);
+  const miTurno = turno;
+  await pausa(DURACION_AVISO_MS);
+  // si mientras tanto empezó una alarma, el turno cambió y no se toca
+  if (miTurno === turno && !alarmaActiva) detenerSonido();
 }
 
 export function detenerSonido() {
