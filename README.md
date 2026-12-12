@@ -1,5 +1,7 @@
 # mobile-edge-app
 
+[![CI](https://github.com/ML-Ingesoft-II/mobile-edge-app/actions/workflows/ci.yml/badge.svg)](https://github.com/ML-Ingesoft-II/mobile-edge-app/actions/workflows/ci.yml)
+
 App del conductor de Tire (React Native + Expo + TypeScript). Suena una alarma en cabina ante un
 microsueño y envía la ubicación y los eventos al backend. La detección con la cámara todavía es simulada
 (ver "Simulación de la detección").
@@ -36,6 +38,8 @@ que es el mismo punto por donde entrará el modelo.
 npm run tipos   # revisa los tipos
 npm test        # pruebas unitarias con Jest
 ```
+
+GitHub corre las dos en cada pull request y guarda el reporte de cobertura.
 
 ## APK para Android
 
