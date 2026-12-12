@@ -1,7 +1,8 @@
 # mobile-edge-app
 
-App del conductor de Tire (React Native + Expo + TypeScript). Detecta microsueños con la cámara del
-teléfono, suena una alarma en cabina y envía la ubicación y los eventos al backend.
+App del conductor de Tire (React Native + Expo + TypeScript). Suena una alarma en cabina ante un
+microsueño y envía la ubicación y los eventos al backend. La detección con la cámara todavía es simulada
+(ver "Simulación de la detección").
 
 ## Cómo correrla
 
@@ -29,8 +30,27 @@ Mientras no está el modelo de visión, en la pantalla del viaje hay botones par
 microsueño y un rostro no visible. Ambos llaman a `dispararAlarma()` en `src/alarma/deteccion.ts`,
 que es el mismo punto por donde entrará el modelo.
 
+## Pruebas
+
+```bash
+npm run tipos   # revisa los tipos
+npm test        # pruebas unitarias con Jest
+```
+
+## APK para Android
+
+Al crear una etiqueta `v*`, el workflow `apk.yml` genera el APK y lo adjunta a la release. La URL del
+backend queda fija al compilar: sale de la variable `API_URL` del repositorio
+(Settings → Secrets and variables → Actions → Variables). Si no existe, usa `http://10.0.2.2:8080`,
+que sirve en el emulador de Android.
+
+El APK va firmado con la llave de pruebas: es para demostración, no para publicar en la Play Store.
+
 ## Estructura
 
 - `app/`: pantallas (expo-router, cada archivo es una ruta).
+- `src/alarma/`: entrada de la detección y sonido de la alarma.
+- `src/telemetria/`: envío de la ubicación cada 10 segundos durante el viaje.
+- `src/componentes/`: piezas que comparten las pantallas.
 - `src/api/`: cliente HTTP. Las pantallas nunca llaman `fetch` directamente.
 - `src/tema.ts`: colores del sistema de diseño Tire (tema oscuro).

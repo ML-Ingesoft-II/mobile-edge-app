@@ -1,0 +1,57 @@
+name: APK
+
+# Al crear una etiqueta v* publica la release con el APK.
+# En los pull requests que cambian esta parte solo comprueba que el APK se genere.
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+    paths: ['.github/workflows/apk.yml', 'app.json', 'plugins/**']
+
+permissions:
+  contents: write    # permiso para crear la release
+
+jobs:
+  apk:
+    name: Generar APK
+    runs-on: ubuntu-latest
+    env:
+      # 10.0.2.2 es el PC visto desde el emulador de Android.
+      # Para un celular se define la variable API_URL en el repositorio.
+      EXPO_PUBLIC_API_URL: ${{ vars.API_URL || 'http://10.0.2.2:8080' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - run: npm ci
+
+      - name: Crear el proyecto de Android
+        run: npx expo prebuild --platform android --no-install
+
+      # Sin llave de publicación: queda firmado con la llave de pruebas de la plantilla
+      - name: Compilar
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,x86_64
+          cp app/build/outputs/apk/release/app-release.apk ../tire.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tire-apk
+          path: tire.apk
+
+      - name: Crear release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release create "${{ github.ref_name }}" tire.apk --generate-notes --title "Tire ${{ github.ref_name }}"

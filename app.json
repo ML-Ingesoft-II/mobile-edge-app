@@ -12,6 +12,7 @@
       "supportsTablet": false
     },
     "android": {
+      "package": "co.edu.unal.tire",
       "adaptiveIcon": {
         "backgroundColor": "#0F1729",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -36,7 +37,8 @@
           "locationWhenInUsePermission": "Tire usa tu ubicación para que tu empresa sepa dónde estás si se activa una alerta."
         }
       ],
-      "expo-audio"
+      "expo-audio",
+      "./plugins/httpLocal.js"
     ]
   }
 }
