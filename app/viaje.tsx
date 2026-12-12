@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, Dialog, HelperText, Portal, Snackbar, Text } from 'react-native-paper';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useKeepAwake } from 'expo-keep-awake';
 import BotonGrande from '../src/componentes/BotonGrande';
+import EstadoPantalla from '../src/componentes/EstadoPantalla';
 import VistaCamara from '../src/componentes/VistaCamara';
 import TarjetaEstado from '../src/componentes/TarjetaEstado';
 import Alarma from '../src/componentes/Alarma';
@@ -16,8 +17,12 @@ import { Deteccion, dispararAlarma, escucharDetecciones } from '../src/alarma/de
 import { useSesion } from '../src/contexto/SesionContexto';
 import { useTelemetria } from '../src/telemetria/useTelemetria';
 import { combinarTelemetria } from '../src/telemetria/combinar';
+import { esErrorApi } from '../src/api/cliente';
+import { mensajeDeError } from '../src/validaciones';
 import { fechaParaBackend } from '../src/fechas';
 import { colores } from '../src/tema';
+
+const REINTENTO_CARGA_MS = 10_000;
 
 // Pantalla 9: monitoreo activo
 export default function PantallaViaje() {
@@ -28,6 +33,8 @@ export default function PantallaViaje() {
   const [confirmando, setConfirmando] = useState(false);
   const [finalizando, setFinalizando] = useState(false);
   const [error, setError] = useState('');
+  const [errorCarga, setErrorCarga] = useState('');
+  const [intento, setIntento] = useState(0);
   const [aviso, setAviso] = useState('');
   const [alarma, setAlarma] = useState<Deteccion | null>(null);
   // momento desde el que no se ve el rostro (null si se ve bien)
@@ -37,12 +44,38 @@ export default function PantallaViaje() {
   // hora de la última respuesta de un evento, para reconocer telemetría atrasada
   const ultimoEvento = useRef(0);
 
+  // Sin el viaje cargado no se envía telemetría. Si falla por la red o el servidor se
+  // reintenta solo, para que el conductor no tenga que tocar el teléfono manejando.
   useEffect(() => {
-    obtenerViaje(id).then(setViaje).catch(() => setError('No se pudo cargar el viaje.'));
-  }, [id]);
+    let cancelado = false;
+    let espera: ReturnType<typeof setTimeout>;
+    obtenerViaje(id)
+      .then((v) => {
+        if (cancelado) return;
+        // si una alarma ya trajo el viaje, esa respuesta es más nueva
+        setViaje((actual) => actual ?? v);
+        setErrorCarga('');
+      })
+      .catch((e) => {
+        if (cancelado) return;
+        setErrorCarga(mensajeDeError(e, 'No se pudo cargar el viaje.'));
+        if (esErrorApi(e) && (e.estado === 0 || e.estado >= 500)) {
+          espera = setTimeout(() => setIntento((n) => n + 1), REINTENTO_CARGA_MS);
+        }
+      });
+    return () => {
+      cancelado = true;
+      clearTimeout(espera);
+    };
+  }, [id, intento]);
+
+  function reintentarCarga() {
+    setErrorCarga('');
+    setIntento((n) => n + 1);
+  }
 
   // M4: la pantalla no se apaga y se envía la ubicación cada 10 s mientras el viaje
-  // esté en curso. Van antes del return temprano de abajo (regla de los hooks).
+  // esté en curso.
   useKeepAwake();
   const telemetria = useTelemetria(id, viaje?.estado === 'EN_CURSO' && !finalizando);
 
@@ -100,19 +133,12 @@ export default function PantallaViaje() {
     try {
       await finalizarViaje(id);
       router.replace({ pathname: '/resumen', params: { id } });
-    } catch {
-      setError('No se pudo finalizar el viaje. Intenta de nuevo');
+    } catch (e) {
+      if (esErrorApi(e) && e.estado === 403) setError(mensajeDeError(e));
+      else setError('No se pudo finalizar el viaje. Intenta de nuevo');
     } finally {
       setFinalizando(false);
     }
-  }
-
-  if (!viaje && !error) {
-    return (
-      <View style={[estilos.fondo, { justifyContent: 'center' }]}>
-        <ActivityIndicator color={colores.primarioTexto} size="large" />
-      </View>
-    );
   }
 
   return (
@@ -121,13 +147,18 @@ export default function PantallaViaje() {
       <ScrollView style={{ flex: 1 }} contentContainerStyle={estilos.contenido}>
         <Text style={estilos.titulo}>Viaje en curso</Text>
         <VistaCamara alto={220} />
-        {sinRostroDesde ? (
-          <AvisoRostro />
-        ) : (
-          viaje && <TarjetaEstado nivel={viaje.nivelAlerta} esFlota={esFlota} />
+        {sinRostroDesde && <AvisoRostro />}
+        {!viaje && !errorCarga && <EstadoPantalla tipo="cargando" />}
+        {!viaje && !!errorCarga && (
+          <EstadoPantalla tipo="error" texto={errorCarga} onReintentar={reintentarCarga} />
         )}
-        <EstadoTelemetria ultimoEnvio={telemetria.ultimoEnvio} error={telemetria.error} />
-        <Clima viaje={viaje} />
+        {viaje && (
+          <>
+            {!sinRostroDesde && <TarjetaEstado nivel={viaje.nivelAlerta} esFlota={esFlota} />}
+            <EstadoTelemetria ultimoEnvio={telemetria.ultimoEnvio} error={telemetria.error} />
+            <Clima viaje={viaje} />
+          </>
+        )}
 
         {/* Simulación mientras llega el modelo de visión (M7) */}
         <View style={estilos.simulacion}>

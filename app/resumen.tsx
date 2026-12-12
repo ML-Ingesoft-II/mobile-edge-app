@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { HelperText, Text } from 'react-native-paper';
+import { Text } from 'react-native-paper';
 import { router, useLocalSearchParams } from 'expo-router';
 import BotonGrande from '../src/componentes/BotonGrande';
+import EstadoPantalla from '../src/componentes/EstadoPantalla';
 import { Evento, Viaje, obtenerViaje } from '../src/api/viajes';
 import { duracionTexto, horaCorta } from '../src/fechas';
+import { mensajeDeError } from '../src/validaciones';
 import { colores } from '../src/tema';
 
 // Pantalla 13: resumen del viaje (HU-10)
@@ -14,18 +16,21 @@ export default function Resumen() {
   const [viaje, setViaje] = useState<Viaje | null>(null);
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    obtenerViaje(id).then(setViaje).catch(() => setError('No se pudo cargar el resumen.'));
-  }, [id]);
+  useEffect(cargar, [id]);
+
+  function cargar() {
+    setError('');
+    obtenerViaje(id)
+      .then(setViaje)
+      .catch((e) => setError(mensajeDeError(e, 'No se pudo cargar el resumen.')));
+  }
 
   return (
     <SafeAreaView style={estilos.fondo}>
       <ScrollView contentContainerStyle={estilos.contenido}>
         <Text style={estilos.titulo}>Viaje finalizado</Text>
-        {!viaje && !error && <ActivityIndicator color={colores.primarioTexto} />}
-        <HelperText type="error" visible={!!error}>
-          {error}
-        </HelperText>
+        {!viaje && !error && <EstadoPantalla tipo="cargando" />}
+        {!!error && <EstadoPantalla tipo="error" texto={error} onReintentar={cargar} />}
 
         {viaje && (
           <>
@@ -43,7 +48,7 @@ export default function Resumen() {
 
             <Text style={estilos.seccion}>Eventos del viaje</Text>
             {(viaje.eventos ?? []).length === 0 && (
-              <Text style={estilos.vacio}>No hubo eventos en este viaje.</Text>
+              <EstadoPantalla tipo="vacio" texto="No hubo eventos en este viaje." />
             )}
             {(viaje.eventos ?? []).map((e) => (
               <FilaEvento key={e.id} evento={e} />
@@ -93,7 +98,6 @@ const estilos = StyleSheet.create({
   datoTitulo: { color: colores.textoSecundario, fontSize: 16 },
   datoValor: { color: colores.texto, fontSize: 24, lineHeight: 32, fontWeight: '700' },
   seccion: { color: colores.texto, fontSize: 18, fontWeight: '700', marginTop: 8 },
-  vacio: { color: colores.textoSecundario, fontSize: 16 },
   evento: { flexDirection: 'row', gap: 12, paddingVertical: 8, borderBottomWidth: 1, borderColor: colores.borde },
   eventoHora: { color: colores.textoSecundario, fontSize: 16, width: 90 },
   eventoTipo: { color: colores.texto, fontSize: 16, fontWeight: '700' },
