@@ -22,13 +22,17 @@ const NIVELES: Record<NivelAlerta, { nombre: string; texto: string; color: strin
   },
 };
 
-export default function TarjetaEstado({ nivel }: { nivel: NivelAlerta }) {
+// El conductor particular no tiene despachador
+const CRITICO_PARTICULAR = 'No respondiste a la alarma. Detente en un lugar seguro.';
+
+export default function TarjetaEstado({ nivel, esFlota }: { nivel: NivelAlerta; esFlota: boolean }) {
   const n = NIVELES[nivel];
+  const texto = nivel === 'CRITICO' && !esFlota ? CRITICO_PARTICULAR : n.texto;
   return (
     <View style={[estilos.tarjeta, { borderColor: n.color }]}>
       <Text style={estilos.etiqueta}>Tu estado</Text>
       <Text style={[estilos.nivel, { color: n.color }]}>{n.nombre}</Text>
-      <Text style={estilos.texto}>{n.texto}</Text>
+      <Text style={estilos.texto}>{texto}</Text>
     </View>
   );
 }

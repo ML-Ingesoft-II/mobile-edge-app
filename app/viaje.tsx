@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, Dialog, HelperText, Portal, Snackbar, Text } from 'react-native-paper';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -23,6 +23,7 @@ import { colores } from '../src/tema';
 export default function PantallaViaje() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { usuario } = useSesion();
+  const esFlota = !!usuario?.flotaId;
   const [viaje, setViaje] = useState<Viaje | null>(null);
   const [confirmando, setConfirmando] = useState(false);
   const [finalizando, setFinalizando] = useState(false);
@@ -116,23 +117,29 @@ export default function PantallaViaje() {
 
   return (
     <SafeAreaView style={estilos.fondo}>
-      <Text style={estilos.titulo}>Viaje en curso</Text>
-      <VistaCamara alto={220} />
-      {sinRostroDesde ? <AvisoRostro /> : viaje && <TarjetaEstado nivel={viaje.nivelAlerta} />}
-      <EstadoTelemetria ultimoEnvio={telemetria.ultimoEnvio} error={telemetria.error} />
-      <Clima viaje={viaje} />
+      {/* lo de arriba se desplaza; "Finalizar viaje" queda fijo abajo */}
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={estilos.contenido}>
+        <Text style={estilos.titulo}>Viaje en curso</Text>
+        <VistaCamara alto={220} />
+        {sinRostroDesde ? (
+          <AvisoRostro />
+        ) : (
+          viaje && <TarjetaEstado nivel={viaje.nivelAlerta} esFlota={esFlota} />
+        )}
+        <EstadoTelemetria ultimoEnvio={telemetria.ultimoEnvio} error={telemetria.error} />
+        <Clima viaje={viaje} />
 
-      {/* Simulación mientras llega el modelo de visión (M7) */}
-      <View style={estilos.simulacion}>
-        <Button compact mode="text" onPress={() => dispararAlarma('MICROSUENO', 1.8)}>
-          Simular microsueño
-        </Button>
-        <Button compact mode="text" onPress={() => dispararAlarma('ROSTRO_NO_VISIBLE', 5)}>
-          Simular rostro no visible
-        </Button>
-      </View>
+        {/* Simulación mientras llega el modelo de visión (M7) */}
+        <View style={estilos.simulacion}>
+          <Button compact mode="text" onPress={() => dispararAlarma('MICROSUENO', 1.8)}>
+            Simular microsueño
+          </Button>
+          <Button compact mode="text" onPress={() => dispararAlarma('ROSTRO_NO_VISIBLE', 5)}>
+            Simular rostro no visible
+          </Button>
+        </View>
+      </ScrollView>
 
-      <View style={{ flex: 1 }} />
       <HelperText type="error" visible={!!error}>
         {error}
       </HelperText>
@@ -146,7 +153,7 @@ export default function PantallaViaje() {
       {alarma && (
         <Alarma
           viajeId={id}
-          esFlota={!!usuario?.flotaId}
+          esFlota={esFlota}
           deteccion={alarma}
           onViajeActualizado={actualizarPorEvento}
           onError={setAviso}
@@ -178,6 +185,7 @@ export default function PantallaViaje() {
 
 const estilos = StyleSheet.create({
   fondo: { flex: 1, backgroundColor: colores.fondo, padding: 24, gap: 12 },
+  contenido: { gap: 12, paddingBottom: 12 },
   titulo: { color: colores.texto, fontSize: 24, lineHeight: 32, fontWeight: '700' },
   simulacion: { flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap' },
 });
