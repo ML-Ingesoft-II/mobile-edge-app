@@ -82,6 +82,10 @@ export default function Inicio() {
           <Chip texto="Cámara" ok={!!permisos?.camara} />
           <Chip texto="Ubicación" ok={!!permisos?.ubicacion} />
         </View>
+        {/* la alarma suena por el canal multimedia: con ese volumen en cero solo vibra */}
+        <Text style={estilos.volumen}>
+          Sube el volumen: la alarma usa el volumen multimedia.
+        </Text>
         {permisos && (!permisos.camara || !permisos.ubicacion) && (
           <Button onPress={() => router.push('/permisos')}>Revisar permisos</Button>
         )}
@@ -132,6 +136,7 @@ const estilos = StyleSheet.create({
   encabezado: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   titulo: { color: colores.texto, fontSize: 24, lineHeight: 32, fontWeight: '700' },
   texto: { color: colores.textoSecundario, fontSize: 16, lineHeight: 24 },
+  volumen: { color: colores.textoSecundario, fontSize: 16, lineHeight: 24, textAlign: 'center' },
   chips: { flexDirection: 'row', gap: 8, justifyContent: 'center' },
   chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
 });
