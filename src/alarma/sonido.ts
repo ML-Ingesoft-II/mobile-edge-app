@@ -6,6 +6,8 @@ const ESPERA_CARGA_MS = 3000;
 const ESPERA_ARRANQUE_MS = 500;
 
 let reproductor: AudioPlayer | null = null;
+// true si ya sonó: cada sonido usa un reproductor nuevo
+let usado = false;
 let preparacion: Promise<void> | null = null;
 let volumenActual = 0.8;
 let alarmaActiva = false;
@@ -24,13 +26,23 @@ export function prepararSonido() {
       } catch (e) {
         console.warn('Alarma: no se pudo configurar el audio', e);
       }
-      reproductor = createAudioPlayer(SONIDO, { downloadFirst: true });
+      cambiarReproductor();
     })().catch((e) => {
       console.warn('Alarma: no se pudo crear el reproductor', e);
       preparacion = null; // se intenta otra vez en el próximo aviso
     });
   }
   return preparacion;
+}
+
+// En el iPhone la alarma no arrancaba al devolver el sonido al inicio con seekTo(0) y el
+// bucle activo. Por eso no se reutiliza: se bota el que ya sonó y se carga otro (unos 100 ms).
+function cambiarReproductor() {
+  reproductor?.pause();
+  reproductor?.remove();
+  reproductor = null;
+  reproductor = createAudioPlayer(SONIDO, { downloadFirst: true });
+  usado = false;
 }
 
 function pausa(ms: number) {
@@ -54,6 +66,7 @@ async function reproducir(enBucle: boolean) {
     await Promise.race([prepararSonido(), pausa(ESPERA_CARGA_MS)]);
     for (let intento = 1; intento <= 2; intento++) {
       if (cancelado()) return;
+      if (usado || intento > 1) cambiarReproductor();
       const r = reproductor;
       if (!r) break;
       const cargo = await esperarA(() => cancelado() || r.isLoaded, ESPERA_CARGA_MS);
@@ -61,14 +74,9 @@ async function reproducir(enBucle: boolean) {
       if (cargo) {
         r.loop = enBucle;
         r.volume = volumenActual;
-        // si ya había sonado se devuelve al inicio, sin quedarse esperando para siempre
-        if (r.currentTime > 0) await Promise.race([r.seekTo(0), pausa(ESPERA_ARRANQUE_MS)]);
-        if (cancelado()) return;
+        usado = true;
         r.play();
         if (await esperarA(() => cancelado() || r.playing, ESPERA_ARRANQUE_MS)) return;
-      } else {
-        // la carga quedó pegada: se vuelve a pedir el archivo
-        r.replace(SONIDO);
       }
       console.warn('Alarma: el sonido no arrancó (intento ' + intento + ', cargado: ' + cargo + ')');
     }
@@ -109,6 +117,7 @@ export function detenerSonido() {
   Vibration.cancel();
   try {
     reproductor?.pause();
+    if (usado) cambiarReproductor(); // queda listo para la próxima alarma
   } catch (e) {
     console.warn('Alarma: no se pudo detener el sonido', e);
   }

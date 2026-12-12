@@ -8,31 +8,29 @@ jest.spyOn(Vibration, 'cancel').mockImplementation(() => {});
 const aviso = jest.spyOn(console, 'warn').mockImplementation(() => {});
 
 let sonido: typeof import('../sonido');
-let reproductor: any;
+let reproductor: any; // el último que se creó
+let creados: any[];
+let alCrear: (r: any) => void; // para cambiar cómo se porta cada reproductor
 
 const avanzar = (ms: number) => jest.advanceTimersByTimeAsync(ms);
 
 beforeEach(() => {
   jest.useFakeTimers();
   jest.clearAllMocks();
-  // reproductor falso: solo suena si ya cargó, como pasaba en el iPhone
-  reproductor = {
-    isLoaded: true,
-    playing: false,
-    currentTime: 0,
-    loop: false,
-    volume: 1,
-    play: jest.fn(() => {
-      reproductor.playing = reproductor.isLoaded;
-    }),
-    pause: jest.fn(() => {
-      reproductor.playing = false;
-    }),
-    seekTo: jest.fn().mockResolvedValue(undefined),
-    replace: jest.fn(),
-  };
+  creados = [];
+  alCrear = () => {};
   jest.mocked(setAudioModeAsync).mockResolvedValue(undefined);
-  jest.mocked(createAudioPlayer).mockReturnValue(reproductor);
+  jest.mocked(createAudioPlayer).mockImplementation(() => {
+    const r: any = { isLoaded: true, playing: false, loop: false, volume: 1 };
+    r.play = jest.fn(() => (r.playing = r.isLoaded));
+    r.pause = jest.fn(() => (r.playing = false));
+    r.remove = jest.fn();
+    r.seekTo = jest.fn();
+    alCrear(r);
+    creados.push(r);
+    reproductor = r;
+    return r;
+  });
   // el módulo guarda el reproductor, así que cada prueba usa una copia nueva
   jest.isolateModules(() => {
     jest.doMock('expo-audio', () => ({ createAudioPlayer, setAudioModeAsync }));
@@ -57,7 +55,7 @@ test('vibra aunque falle el audio, y deja el error en el registro', async () => 
 });
 
 test('espera a que el sonido cargue antes de reproducirlo', async () => {
-  reproductor.isLoaded = false;
+  alCrear = (r) => (r.isLoaded = false);
   sonido.sonarAlarma();
   await avanzar(1000);
   expect(reproductor.play).not.toHaveBeenCalled();
@@ -69,39 +67,43 @@ test('espera a que el sonido cargue antes de reproducirlo', async () => {
 });
 
 test('si se detiene antes de que cargue, no queda sonando', async () => {
-  reproductor.isLoaded = false;
+  alCrear = (r) => (r.isLoaded = false);
   sonido.sonarAlarma();
   await avanzar(500);
   sonido.detenerSonido();
-  reproductor.isLoaded = true;
+  creados.forEach((r) => (r.isLoaded = true));
   await avanzar(10_000);
-  expect(reproductor.play).not.toHaveBeenCalled();
+  creados.forEach((r) => expect(r.play).not.toHaveBeenCalled());
 });
 
-test('si play() no arranca, reintenta una sola vez', async () => {
-  reproductor.play.mockImplementation(() => {});
+test('si play() no arranca, reintenta una sola vez con otro reproductor', async () => {
+  alCrear = (r) => (r.play = jest.fn());
   sonido.sonarAlarma();
   await avanzar(10_000);
-  expect(reproductor.play).toHaveBeenCalledTimes(2);
+  expect(creados).toHaveLength(2);
+  creados.forEach((r) => expect(r.play).toHaveBeenCalledTimes(1));
 });
 
-test('si la carga se queda pegada, vuelve a pedir el archivo', async () => {
-  reproductor.isLoaded = false;
-  reproductor.replace.mockImplementation(() => {
-    reproductor.isLoaded = true;
-  });
+test('si la carga se queda pegada, prueba con otro reproductor', async () => {
+  alCrear = (r) => (r.isLoaded = creados.length > 0); // solo el primero no carga
   sonido.sonarAlarma();
   await avanzar(4000);
-  expect(reproductor.replace).toHaveBeenCalledTimes(1);
+  expect(creados).toHaveLength(2);
   expect(reproductor.playing).toBe(true);
 });
 
-test('un seekTo que nunca termina no impide que suene la segunda alarma', async () => {
-  reproductor.currentTime = 0.6;
-  reproductor.seekTo.mockReturnValue(new Promise(() => {}));
+test('la segunda alarma suena con un reproductor nuevo, sin seekTo', async () => {
   sonido.sonarAlarma();
   await avanzar(1000);
-  expect(reproductor.playing).toBe(true);
+  sonido.detenerSonido();
+  expect(creados[0].playing).toBe(false);
+  expect(creados[0].remove).toHaveBeenCalledTimes(1);
+
+  sonido.sonarAlarma();
+  await avanzar(1000);
+  expect(creados).toHaveLength(2);
+  expect(creados[1].playing).toBe(true);
+  creados.forEach((r) => expect(r.seekTo).not.toHaveBeenCalled());
 });
 
 test('el aviso suena una vez, y no interrumpe una alarma', async () => {
