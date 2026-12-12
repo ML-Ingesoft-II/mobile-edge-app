@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { AppState, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, Dialog, HelperText, Portal, Snackbar, Text } from 'react-native-paper';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -7,6 +7,7 @@ import { useKeepAwake } from 'expo-keep-awake';
 import BotonGrande from '../src/componentes/BotonGrande';
 import Cronometro from '../src/componentes/Cronometro';
 import EstadoPantalla from '../src/componentes/EstadoPantalla';
+import SinCamara from '../src/componentes/SinCamara';
 import VistaCamara from '../src/componentes/VistaCamara';
 import TarjetaEstado from '../src/componentes/TarjetaEstado';
 import Alarma from '../src/componentes/Alarma';
@@ -20,6 +21,7 @@ import { useTelemetria } from '../src/telemetria/useTelemetria';
 import { combinarTelemetria } from '../src/telemetria/combinar';
 import { esErrorApi } from '../src/api/cliente';
 import { mensajeDeError } from '../src/validaciones';
+import { revisarPermisos } from '../src/permisos';
 import { fechaParaBackend } from '../src/fechas';
 import { colores } from '../src/tema';
 
@@ -36,6 +38,7 @@ export default function PantallaViaje() {
   const [error, setError] = useState('');
   const [errorCarga, setErrorCarga] = useState('');
   const [intento, setIntento] = useState(0);
+  const [hayCamara, setHayCamara] = useState(true);
   const [aviso, setAviso] = useState('');
   const [alarma, setAlarma] = useState<Deteccion | null>(null);
   // momento desde el que no se ve el rostro (null si se ve bien)
@@ -69,6 +72,16 @@ export default function PantallaViaje() {
       clearTimeout(espera);
     };
   }, [id, intento]);
+
+  // el permiso se revisa al abrir y al volver a la app (por ejemplo, desde los ajustes)
+  useEffect(() => {
+    const revisar = () => revisarPermisos().then((p) => setHayCamara(p.camara));
+    revisar();
+    const escucha = AppState.addEventListener('change', (estado) => {
+      if (estado === 'active') revisar();
+    });
+    return () => escucha.remove();
+  }, []);
 
   function reintentarCarga() {
     setErrorCarga('');
@@ -150,29 +163,35 @@ export default function PantallaViaje() {
           <Text style={estilos.titulo}>Viaje en curso</Text>
           {viaje && <Cronometro inicio={viaje.fechaInicio} />}
         </View>
-        <VistaCamara alto={220} />
-        {sinRostroDesde && <AvisoRostro />}
+        {hayCamara ? (
+          <VistaCamara alto={220} />
+        ) : (
+          <SinCamara onPermitida={() => setHayCamara(true)} />
+        )}
+        {hayCamara && sinRostroDesde && <AvisoRostro />}
         {!viaje && !errorCarga && <EstadoPantalla tipo="cargando" />}
         {!viaje && !!errorCarga && (
           <EstadoPantalla tipo="error" texto={errorCarga} onReintentar={reintentarCarga} />
         )}
         {viaje && (
           <>
-            {!sinRostroDesde && <TarjetaEstado nivel={viaje.nivelAlerta} esFlota={esFlota} />}
+            {hayCamara && !sinRostroDesde && <TarjetaEstado nivel={viaje.nivelAlerta} esFlota={esFlota} />}
             <EstadoTelemetria ultimoEnvio={telemetria.ultimoEnvio} error={telemetria.error} />
             <Clima viaje={viaje} />
           </>
         )}
 
         {/* Simulación mientras llega el modelo de visión (M7) */}
-        <View style={estilos.simulacion}>
-          <Button compact mode="text" onPress={() => dispararAlarma('MICROSUENO', 1.8)}>
-            Simular microsueño
-          </Button>
-          <Button compact mode="text" onPress={() => dispararAlarma('ROSTRO_NO_VISIBLE', 5)}>
-            Simular rostro no visible
-          </Button>
-        </View>
+        {hayCamara && (
+          <View style={estilos.simulacion}>
+            <Button compact mode="text" onPress={() => dispararAlarma('MICROSUENO', 1.8)}>
+              Simular microsueño
+            </Button>
+            <Button compact mode="text" onPress={() => dispararAlarma('ROSTRO_NO_VISIBLE', 5)}>
+              Simular rostro no visible
+            </Button>
+          </View>
+        )}
       </ScrollView>
 
       <HelperText type="error" visible={!!error}>
