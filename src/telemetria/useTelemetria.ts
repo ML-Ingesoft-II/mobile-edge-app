@@ -30,6 +30,8 @@ async function leerPosicion(): Promise<Location.LocationObject | null> {
 export function useTelemetria(viajeId: string, activo: boolean) {
   const [ultimoEnvio, setUltimoEnvio] = useState<Date | null>(null);
   const [viaje, setViaje] = useState<Viaje | null>(null);
+  // cuándo salió la petición que trajo `viaje`, para saber si la respuesta llegó atrasada
+  const [inicioEnvio, setInicioEnvio] = useState(0);
   const [error, setError] = useState<string | null>(null);
   // evita encimar envíos si el GPS o la red tardan más de 10 s
   const enviando = useRef(false);
@@ -50,6 +52,7 @@ export function useTelemetria(viajeId: string, activo: boolean) {
           setError('No se pudo leer la ubicación');
           return;
         }
+        const inicio = Date.now();
         const respuesta = await enviarTelemetria(viajeId, {
           latitud: posicion.coords.latitude,
           longitud: posicion.coords.longitude,
@@ -57,6 +60,7 @@ export function useTelemetria(viajeId: string, activo: boolean) {
         });
         if (cancelado) return;
         setViaje(respuesta);
+        setInicioEnvio(inicio);
         setUltimoEnvio(new Date());
         setError(null);
       } catch (e) {
@@ -78,5 +82,5 @@ export function useTelemetria(viajeId: string, activo: boolean) {
     };
   }, [viajeId, activo]);
 
-  return { ultimoEnvio, viaje, error };
+  return { ultimoEnvio, viaje, inicioEnvio, error };
 }

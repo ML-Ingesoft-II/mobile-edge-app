@@ -15,6 +15,7 @@ import { Viaje, finalizarViaje, obtenerViaje, registrarEvento } from '../src/api
 import { Deteccion, dispararAlarma, escucharDetecciones } from '../src/alarma/deteccion';
 import { useSesion } from '../src/contexto/SesionContexto';
 import { useTelemetria } from '../src/telemetria/useTelemetria';
+import { combinarTelemetria } from '../src/telemetria/combinar';
 import { fechaParaBackend } from '../src/fechas';
 import { colores } from '../src/tema';
 
@@ -32,6 +33,8 @@ export default function PantallaViaje() {
   const [sinRostroDesde, setSinRostroDesde] = useState<Date | null>(null);
   const sinRostroRef = useRef<Date | null>(null);
   const alarmaActiva = useRef(false);
+  // hora de la última respuesta de un evento, para reconocer telemetría atrasada
+  const ultimoEvento = useRef(0);
 
   useEffect(() => {
     obtenerViaje(id).then(setViaje).catch(() => setError('No se pudo cargar el viaje.'));
@@ -44,8 +47,15 @@ export default function PantallaViaje() {
 
   // la respuesta de /telemetria trae el nivel de alerta y el clima al día
   useEffect(() => {
-    if (telemetria.viaje) setViaje(telemetria.viaje);
+    const nuevo = telemetria.viaje;
+    if (!nuevo) return;
+    setViaje((v) => combinarTelemetria(v, nuevo, telemetria.inicioEnvio, ultimoEvento.current));
   }, [telemetria.viaje]);
+
+  function actualizarPorEvento(v: Viaje) {
+    ultimoEvento.current = Date.now();
+    setViaje(v);
+  }
 
   // Todas las detecciones (simuladas o del modelo) llegan por aquí
   useEffect(() => {
@@ -75,7 +85,7 @@ export default function PantallaViaje() {
         fechaHoraDeteccion: fechaParaBackend(inicio),
         duracionSegundos: Math.max(5, segundos),
       });
-      setViaje(v);
+      actualizarPorEvento(v);
     } catch {
       setAviso('No se pudo registrar el evento en el servidor.');
     }
@@ -138,7 +148,7 @@ export default function PantallaViaje() {
           viajeId={id}
           esFlota={!!usuario?.flotaId}
           deteccion={alarma}
-          onViajeActualizado={setViaje}
+          onViajeActualizado={actualizarPorEvento}
           onError={setAviso}
           onCerrar={() => {
             alarmaActiva.current = false;
