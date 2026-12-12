@@ -25,6 +25,17 @@ export function horaCorta(texto: string) {
   return h + ':' + String(f.getMinutes()).padStart(2, '0') + ' ' + ampm;
 }
 
+const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+
+// "Hoy", "Ayer" o "11 dic 2026"
+export function fechaCorta(texto: string, hoy = new Date()) {
+  const f = leerFecha(texto);
+  const ayer = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - 1);
+  if (f.toDateString() === hoy.toDateString()) return 'Hoy';
+  if (f.toDateString() === ayer.toDateString()) return 'Ayer';
+  return f.getDate() + ' ' + MESES[f.getMonth()] + ' ' + f.getFullYear();
+}
+
 // 86 → "1 h 26 min"
 export function duracionTexto(minutos: number) {
   const h = Math.floor(minutos / 60);
