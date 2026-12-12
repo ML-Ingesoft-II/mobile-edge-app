@@ -5,6 +5,7 @@ import { Button, Dialog, HelperText, Portal, Snackbar, Text } from 'react-native
 import { router, useLocalSearchParams } from 'expo-router';
 import { useKeepAwake } from 'expo-keep-awake';
 import BotonGrande from '../src/componentes/BotonGrande';
+import Cronometro from '../src/componentes/Cronometro';
 import EstadoPantalla from '../src/componentes/EstadoPantalla';
 import VistaCamara from '../src/componentes/VistaCamara';
 import TarjetaEstado from '../src/componentes/TarjetaEstado';
@@ -145,7 +146,10 @@ export default function PantallaViaje() {
     <SafeAreaView style={estilos.fondo}>
       {/* lo de arriba se desplaza; "Finalizar viaje" queda fijo abajo */}
       <ScrollView style={{ flex: 1 }} contentContainerStyle={estilos.contenido}>
-        <Text style={estilos.titulo}>Viaje en curso</Text>
+        <View style={estilos.encabezado}>
+          <Text style={estilos.titulo}>Viaje en curso</Text>
+          {viaje && <Cronometro inicio={viaje.fechaInicio} />}
+        </View>
         <VistaCamara alto={220} />
         {sinRostroDesde && <AvisoRostro />}
         {!viaje && !errorCarga && <EstadoPantalla tipo="cargando" />}
@@ -217,6 +221,7 @@ export default function PantallaViaje() {
 const estilos = StyleSheet.create({
   fondo: { flex: 1, backgroundColor: colores.fondo, padding: 24, gap: 12 },
   contenido: { gap: 12, paddingBottom: 12 },
+  encabezado: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   titulo: { color: colores.texto, fontSize: 24, lineHeight: 32, fontWeight: '700' },
   simulacion: { flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap' },
 });
