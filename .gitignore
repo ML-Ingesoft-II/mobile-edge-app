@@ -21,6 +21,9 @@ expo-env.d.ts
 # Metro
 .metro-health-check*
 
+# pruebas
+coverage/
+
 # debug
 npm-debug.*
 yarn-debug.*
@@ -42,3 +45,6 @@ yarn-error.*
 
 # configuracion local
 .env
+
+# compilacion del modulo nativo
+/modules/*/android/build

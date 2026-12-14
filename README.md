@@ -1,5 +1,7 @@
 # mobile-edge-app
 
+[![CI](https://github.com/ML-Ingesoft-II/mobile-edge-app/actions/workflows/ci.yml/badge.svg)](https://github.com/ML-Ingesoft-II/mobile-edge-app/actions/workflows/ci.yml)
+
 App del conductor de Tire (React Native + Expo + TypeScript). Suena una alarma en cabina ante un
 microsueño y envía la ubicación y los eventos al backend. La detección con la cámara todavía es simulada
 (ver "Simulación de la detección").
@@ -30,12 +32,31 @@ Mientras no está el modelo de visión, en la pantalla del viaje hay botones par
 microsueño y un rostro no visible. Ambos llaman a `dispararAlarma()` en `src/alarma/deteccion.ts`,
 que es el mismo punto por donde entrará el modelo.
 
+### Sonido de la alarma
+
+- **APK de Android:** suena por el canal de alarma, como un despertador (`modules/canal-alarma`). Si el
+  volumen de alarma está bajo, lo sube mientras suena y después lo deja como estaba.
+- **iPhone y Expo Go:** usa el volumen multimedia. En el iPhone suena aunque esté en silencio, pero con ese
+  volumen en cero solo vibra, así que hay que subirlo antes de iniciar el viaje.
+
+## Capturas
+
+| Iniciar viaje | Viaje en curso | Alarma de microsueño | Aviso al despachador |
+|---|---|---|---|
+| ![Iniciar viaje](docs/capturas/inicio.png) | ![Viaje en curso](docs/capturas/viaje.png) | ![Alarma de microsueño](docs/capturas/alarma.png) | ![Aviso al despachador](docs/capturas/alerta-enviada.png) |
+
+| Rostro no visible | Resumen del viaje | Mis viajes |
+|---|---|---|
+| ![Rostro no visible](docs/capturas/rostro-no-visible.png) | ![Resumen del viaje](docs/capturas/resumen.png) | ![Mis viajes](docs/capturas/mis-viajes.png) |
+
 ## Pruebas
 
 ```bash
 npm run tipos   # revisa los tipos
 npm test        # pruebas unitarias con Jest
 ```
+
+GitHub corre las dos en cada pull request y guarda el reporte de cobertura.
 
 ## APK para Android
 

@@ -6,7 +6,7 @@ on:
   push:
     tags: ['v*']
   pull_request:
-    paths: ['.github/workflows/apk.yml', 'app.json', 'plugins/**']
+    paths: ['.github/workflows/apk.yml', 'app.json', 'plugins/**', 'modules/**']
 
 permissions:
   contents: write    # permiso para crear la release
@@ -42,7 +42,7 @@ jobs:
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,x86_64
+          ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=armeabi-v7a,arm64-v8a,x86_64
           cp app/build/outputs/apk/release/app-release.apk ../tire.apk
 
       - uses: actions/upload-artifact@v4

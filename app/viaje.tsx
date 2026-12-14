@@ -16,6 +16,7 @@ import EstadoTelemetria from '../src/componentes/EstadoTelemetria';
 import Clima from '../src/componentes/Clima';
 import { Viaje, finalizarViaje, obtenerViaje, registrarEvento } from '../src/api/viajes';
 import { Deteccion, dispararAlarma, escucharDetecciones } from '../src/alarma/deteccion';
+import { prepararSonido } from '../src/alarma/sonido';
 import { useSesion } from '../src/contexto/SesionContexto';
 import { useTelemetria } from '../src/telemetria/useTelemetria';
 import { combinarTelemetria } from '../src/telemetria/combinar';
@@ -104,6 +105,11 @@ export default function PantallaViaje() {
     ultimoEvento.current = Date.now();
     setViaje(v);
   }
+
+  // el sonido se carga desde ya para que la alarma arranque de inmediato
+  useEffect(() => {
+    prepararSonido();
+  }, []);
 
   // Todas las detecciones (simuladas o del modelo) llegan por aquí
   useEffect(() => {
