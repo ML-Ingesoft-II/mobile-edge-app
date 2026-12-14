@@ -3,8 +3,8 @@
 [![CI](https://github.com/ML-Ingesoft-II/mobile-edge-app/actions/workflows/ci.yml/badge.svg)](https://github.com/ML-Ingesoft-II/mobile-edge-app/actions/workflows/ci.yml)
 
 App del conductor de Tire (React Native + Expo + TypeScript). Suena una alarma en cabina ante un
-microsueño y envía la ubicación y los eventos al backend. La detección con la cámara todavía es simulada
-(ver "Simulación de la detección").
+microsueño y envía la ubicación y los eventos al backend. En Android detecta los ojos cerrados con la
+cámara; en iPhone la detección es simulada (ver "Detección de microsueños").
 
 ## Cómo correrla
 
@@ -26,11 +26,21 @@ microsueño y envía la ubicación y los eventos al backend. La detección con l
   o `npx expo start --tunnel`. Con el túnel la app carga, pero el backend debe seguir siendo
   alcanzable desde el celular (misma red o una URL pública).
 
-### Simulación de la detección
+### Detección de microsueños
 
-Mientras no está el modelo de visión, en la pantalla del viaje hay botones para simular un
-microsueño y un rostro no visible. Ambos llaman a `dispararAlarma()` en `src/alarma/deteccion.ts`,
-que es el mismo punto por donde entrará el modelo.
+En el APK de Android la detección es real y ocurre en el teléfono; las imágenes no se guardan ni se envían:
+
+1. `modules/detector-ojos` muestra la cámara frontal y ubica los ojos con MediaPipe Face Landmarker.
+2. `src/deteccion/ear.ts` mide qué tan abiertos están (EAR): cerca de 0,3 abiertos y de 0,1 cerrados.
+3. `src/deteccion/detector.ts` avisa un microsueño si pasan 1,5 s por debajo de 0,21, y que no se ve el
+   rostro si falta más de 5 s.
+4. El aviso entra por `dispararAlarma()`, en `src/alarma/deteccion.ts`.
+
+La fórmula, los límites y los casos de prueba vienen del repositorio
+[ml-vision-models](https://github.com/ML-Ingesoft-II/ml-vision-models).
+
+En iPhone, en Expo Go o si el detector no carga, la pantalla del viaje muestra botones para simular un
+microsueño y un rostro no visible. Usan el mismo `dispararAlarma()`.
 
 ### Sonido de la alarma
 
@@ -71,6 +81,8 @@ El APK va firmado con la llave de pruebas: es para demostración, no para public
 
 - `app/`: pantallas (expo-router, cada archivo es una ruta).
 - `src/alarma/`: entrada de la detección y sonido de la alarma.
+- `src/deteccion/`: cálculo de los ojos cerrados y del rostro ausente.
+- `modules/`: código propio de Android (canal de alarma y detector de ojos).
 - `src/telemetria/`: envío de la ubicación cada 10 segundos durante el viaje.
 - `src/componentes/`: piezas que comparten las pantallas.
 - `src/api/`: cliente HTTP. Las pantallas nunca llaman `fetch` directamente.
