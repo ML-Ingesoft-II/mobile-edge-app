@@ -1,6 +1,5 @@
 // Único punto de entrada de la detección de fatiga.
-// Hoy lo llaman los botones de simulación; después lo llamará el modelo de visión (M7)
-// sin cambiar nada más de la app.
+// Lo llaman el detector de la cámara (src/deteccion) y los botones de simulación.
 
 export type TipoDeteccion = 'MICROSUENO' | 'ROSTRO_NO_VISIBLE' | 'ROSTRO_VISIBLE';
 

@@ -9,6 +9,7 @@ import Cronometro from '../src/componentes/Cronometro';
 import EstadoPantalla from '../src/componentes/EstadoPantalla';
 import SinCamara from '../src/componentes/SinCamara';
 import VistaCamara from '../src/componentes/VistaCamara';
+import VistaDetector, { hayDetector } from '../src/componentes/VistaDetector';
 import TarjetaEstado from '../src/componentes/TarjetaEstado';
 import Alarma from '../src/componentes/Alarma';
 import AvisoRostro from '../src/componentes/AvisoRostro';
@@ -40,6 +41,8 @@ export default function PantallaViaje() {
   const [errorCarga, setErrorCarga] = useState('');
   const [intento, setIntento] = useState(0);
   const [hayCamara, setHayCamara] = useState(true);
+  // detección real con la cámara; si no existe o falla quedan los botones de simulación
+  const [conDetector, setConDetector] = useState(hayDetector());
   const [aviso, setAviso] = useState('');
   const [alarma, setAlarma] = useState<Deteccion | null>(null);
   // momento desde el que no se ve el rostro (null si se ve bien)
@@ -169,12 +172,12 @@ export default function PantallaViaje() {
           <Text style={estilos.titulo}>Viaje en curso</Text>
           {viaje && <Cronometro inicio={viaje.fechaInicio} />}
         </View>
-        {hayCamara ? (
-          <VistaCamara alto={220} />
-        ) : (
-          <SinCamara onPermitida={() => setHayCamara(true)} />
+        {!hayCamara && <SinCamara onPermitida={() => setHayCamara(true)} />}
+        {hayCamara && conDetector && (
+          <VistaDetector alto={220} onFalla={() => setConDetector(false)} />
         )}
-        {hayCamara && sinRostroDesde && <AvisoRostro />}
+        {hayCamara && !conDetector && <VistaCamara alto={220} />}
+        {hayCamara && sinRostroDesde && <AvisoRostro simulado={!conDetector} />}
         {!viaje && !errorCarga && <EstadoPantalla tipo="cargando" />}
         {!viaje && !!errorCarga && (
           <EstadoPantalla tipo="error" texto={errorCarga} onReintentar={reintentarCarga} />
@@ -187,8 +190,8 @@ export default function PantallaViaje() {
           </>
         )}
 
-        {/* Simulación mientras llega el modelo de visión (M7) */}
-        {hayCamara && (
+        {/* Simulación para iPhone, Expo Go o si falla el detector */}
+        {hayCamara && !conDetector && (
           <View style={estilos.simulacion}>
             <Button compact mode="text" onPress={() => dispararAlarma('MICROSUENO', 1.8)}>
               Simular microsueño
