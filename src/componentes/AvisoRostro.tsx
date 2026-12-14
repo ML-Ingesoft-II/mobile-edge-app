@@ -7,7 +7,7 @@ import { colores } from '../tema';
 
 // Pantalla 10: aviso cuando la cámara no ve el rostro (HU-14).
 // Se cierra solo cuando llega la detección ROSTRO_VISIBLE.
-export default function AvisoRostro() {
+export default function AvisoRostro({ simulado = true }: { simulado?: boolean }) {
   useEffect(() => {
     sonarAviso();
   }, []);
@@ -20,10 +20,12 @@ export default function AvisoRostro() {
         <ActivityIndicator size="small" color={colores.precaucion} />
         <Text style={estilos.buscando}>Buscando tu rostro...</Text>
       </View>
-      {/* Mientras no exista el modelo, el regreso del rostro también se simula */}
-      <Button mode="outlined" onPress={() => dispararAlarma('ROSTRO_VISIBLE')}>
-        Simular: rostro de vuelta
-      </Button>
+      {/* Sin el detector, el regreso del rostro también se simula */}
+      {simulado && (
+        <Button mode="outlined" onPress={() => dispararAlarma('ROSTRO_VISIBLE')}>
+          Simular: rostro de vuelta
+        </Button>
+      )}
     </View>
   );
 }
